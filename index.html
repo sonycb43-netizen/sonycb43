@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RICHATEX - Sistema de Packing List</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.6.0/jspdf.plugin.autotable.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        /* Mejora el scroll en Safari de iOS */
+        .smooth-scroll { -webkit-overflow-scrolling: touch; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <header class="bg-indigo-900 text-white shadow-sm sticky top-0 z-50 delicate-blur">
+        <div class="container mx-auto px-4 py-3.5 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <span class="text-xl font-black tracking-wider text-indigo-100">RICHATEX</span>
+                <span class="text-[10px] bg-indigo-700 px-1.5 py-0.5 rounded text-indigo-200 font-bold">PACKING</span>
+            </div>
+            <div class="text-xs text-indigo-200 font-medium" id="current-date"></div>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-3 py-4 max-w-6xl flex-1 flex flex-col gap-4 md:gap-6">
+        
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6 items-start">
+            
+            <div class="lg:col-span-1 bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-100">
+                <h2 class="text-lg font-bold mb-4 text-slate-700 flex items-center gap-2">
+                    <span>📋</span> Datos del Registro
+                </h2>
+                
+                <form id="packing-form" onsubmit="event.preventDefault();" class="space-y-3">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1">Cliente</label>
+                        <input type="text" id="client-name" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-sm transition" placeholder="Nombre del cliente" required>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1">Artículo / Producto</label>
+                        <input type="text" id="item-name" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-sm transition" placeholder="Ej. Tela Algodón" required>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1">Unidad de Medida</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="flex items-center justify-center py-2 px-3 border border-slate-200 rounded-xl cursor-pointer bg-slate-50 text-sm font-medium transition active:scale-95 select-none has-[:checked]:bg-indigo-50 has-[:checked]:border-indigo-500 has-[:checked]:text-indigo-700">
+                                <input type="radio" name="unit" value="Kilos" checked class="sr-only" id="unit-kg"> Kilos (Kg)
+                            </label>
+                            <label class="flex items-center justify-center py-2 px-3 border border-slate-200 rounded-xl cursor-pointer bg-slate-50 text-sm font-medium transition active:scale-95 select-none has-[:checked]:bg-indigo-50 has-[:checked]:border-indigo-500 has-[:checked]:text-indigo-700">
+                                <input type="radio" name="unit" value="Metros" class="sr-only" id="unit-m"> Metros (m)
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="pb-2">
+                        <label class="block text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1" id="quantity-label">Cantidad (Kilos)</label>
+                        <input type="number" step="0.01" inputmode="decimal" id="quantity" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-lg font-bold text-slate-700 transition" placeholder="0.00" required>
+                    </div>
+
+                    <button type="button" id="btn-add" class="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-semibold py-3 px-4 rounded-xl shadow-sm transition flex justify-center items-center gap-2 cursor-pointer text-sm">
+                        <span>➕</span> Agregar Bulto
+                    </button>
+                </form>
+
+                <div class="grid grid-cols-2 gap-2 mt-4 pt-3 border-t border-slate-100">
+                    <button type="button" id="btn-undo" class="bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-medium py-2 px-3 rounded-xl transition flex justify-center items-center gap-1 shadow-sm opacity-50 cursor-not-allowed text-xs" disabled>
+                        <span>↩️</span> Deshacer
+                    </button>
+                    <button type="button" id="btn-reset" class="bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-600 font-medium py-2 px-3 rounded-xl transition flex justify-center items-center gap-1 text-xs">
+                        <span>🗑️</span> Borrar Todo
+                    </button>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2 flex flex-col gap-4">
+                
+                <div class="grid grid-cols-3 gap-2 sm:gap-4">
+                    <div class="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-slate-100 flex items-center space-x-2 sm:space-x-3">
+                        <div class="p-2 bg-blue-50 text-blue-600 rounded-lg text-base sm:text-lg">📦</div>
+                        <div>
+                            <p class="text-[9px] sm:text-xs text-slate-400 font-bold uppercase tracking-wider">Bultos</p>
+                            <h3 class="text-base sm:text-xl font-black text-slate-700" id="total-count">0</h3>
+                        </div>
+                    </div>
+                    <div class="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-slate-100 flex items-center space-x-2 sm:space-x-3">
+                        <div class="p-2 bg-emerald-50 text-emerald-600 rounded-lg text-base sm:text-lg">⚖️</div>
+                        <div>
+                            <p class="text-[9px] sm:text-xs text-slate-400 font-bold uppercase tracking-wider">Kilos</p>
+                            <h3 class="text-base sm:text-xl font-black text-slate-700" id="total-kg">0.00</h3>
+                        </div>
+                    </div>
+                    <div class="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-slate-100 flex items-center space-x-2 sm:space-x-3">
+                        <div class="p-2 bg-violet-50 text-violet-600 rounded-lg text-base sm:text-lg">📏</div>
+                        <div>
+                            <p class="text-[9px] sm:text-xs text-slate-400 font-bold uppercase tracking-wider">Metros</p>
+                            <h3 class="text-base sm:text-xl font-black text-slate-700" id="total-m">0.00</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 flex-1 flex flex-col overflow-hidden min-h-[300px]">
+                    <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-slate-50/50 flex-wrap gap-2">
+                        <h2 class="font-bold text-slate-700 text-sm sm:text-base flex items-center gap-1.5">
+                            <span>📋</span> Contenido
+                        </h2>
+                        <button id="btn-pdf" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold py-1.5 px-3.5 rounded-xl shadow-sm transition flex items-center gap-1.5 text-xs cursor-pointer ml-auto">
+                            <span>📄</span> PDF
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto flex-1 smooth-scroll">
+                        <table class="w-full text-left border-collapse min-w-[450px]">
+                            <thead>
+                                <tr class="border-b border-slate-200 bg-slate-100 text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+                                    <th class="py-2.5 px-3 text-center w-12">Nº</th>
+                                    <th class="py-2.5 px-3">Cliente</th>
+                                    <th class="py-2.5 px-3">Artículo</th>
+                                    <th class="py-2.5 px-3 text-right">Kilos</th>
+                                    <th class="py-2.5 px-3 text-right">Metros</th>
+                                </tr>
+                            </thead>
+                            <tbody id="packing-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
+                                <tr id="empty-row">
+                                    <td colspan="5" class="text-center py-12 text-slate-400 italic">No hay registros agregados todavía.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Mantengo intacta toda tu lógica de control, variables y generación de PDF original
+        let itemsList = [];
+        let lastAction = null;
+
+        const form = document.getElementById('packing-form');
+        const clientInput = document.getElementById('client-name');
+        const itemInput = document.getElementById('item-name');
+        const quantityInput = document.getElementById('quantity');
+        const quantityLabel = document.getElementById('quantity-label');
+        const tableBody = document.getElementById('packing-table-body');
+        const emptyRow = document.getElementById('empty-row');
+        
+        const totalCountEl = document.getElementById('total-count');
+        const totalKgEl = document.getElementById('total-kg');
+        const totalMEl = document.getElementById('total-m');
+        
+        const btnAdd = document.getElementById('btn-add');
+        const btnUndo = document.getElementById('btn-undo');
+        const btnReset = document.getElementById('btn-reset');
+        const btnPdf = document.getElementById('btn-pdf');
+
+        document.getElementById('current-date').innerText = new Date().toLocaleDateString('es-ES', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+
+        document.querySelectorAll('input[name="unit"]').forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                quantityLabel.innerText = `Cantidad (${e.target.value})`;
+            });
+        });
+
+        btnAdd.addEventListener('click', () => {
+            const client = clientInput.value.trim();
+            const itemName = itemInput.value.trim();
+            const quantity = parseFloat(quantityInput.value);
+            const unit = document.querySelector('input[name="unit"]:checked').value;
+
+            if (!client || !itemName || isNaN(quantity) || quantity <= 0) {
+                alert('Por favor, rellene todos los campos con valores válidos.');
+                return;
+            }
+
+            const newItem = {
+                id: Date.now(),
+                client: client,
+                item: itemName,
+                kg: unit === 'Kilos' ? quantity : 0,
+                m: unit === 'Metros' ? quantity : 0
+            };
+
+            lastAction = [...itemsList];
+            btnUndo.disabled = false;
+            btnUndo.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            itemsList.push(newItem);
+            quantityInput.value = '';
+            quantityInput.focus();
+
+            renderTable();
+            calculateTotals();
+        });
+
+        function renderTable() {
+            tableBody.innerHTML = '';
+            if (itemsList.length === 0) {
+                tableBody.appendChild(emptyRow);
+                return;
+            }
+
+            itemsList.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition";
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3 text-center font-bold text-slate-400">${index + 1}</td>
+                    <td class="py-2.5 px-3 font-semibold text-slate-700 max-w-[100px] truncate">${item.client}</td>
+                    <td class="py-2.5 px-3 text-slate-600 max-w-[100px] truncate">${item.item}</td>
+                    <td class="py-2.5 px-3 text-right font-mono ${item.kg > 0 ? 'text-blue-600 font-semibold' : 'text-slate-400'}">${item.kg > 0 ? item.kg.toFixed(2) : '-'}</td>
+                    <td class="py-2.5 px-3 text-right font-mono ${item.m > 0 ? 'text-violet-600 font-semibold' : 'text-slate-400'}">${item.m > 0 ? item.m.toFixed(2) : '-'}</td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        function calculateTotals() {
+            const totalCount = itemsList.length;
+            const totalKg = itemsList.reduce((acc, curr) => acc + curr.kg, 0);
+            const totalM = itemsList.reduce((acc, curr) => acc + curr.m, 0);
+
+            totalCountEl.innerText = totalCount;
+            totalKgEl.innerText = totalKg.toFixed(2);
+            totalMEl.innerText = totalM.toFixed(2);
+        }
+
+        btnUndo.addEventListener('click', () => {
+            if (lastAction !== null) {
+                itemsList = [...lastAction];
+                lastAction = null;
+                btnUndo.disabled = true;
+                btnUndo.classList.add('opacity-50', 'cursor-not-allowed');
+                renderTable();
+                calculateTotals();
+            }
+        });
+
+        btnReset.addEventListener('click', () => {
+            if (confirm('¿Está seguro de que desea borrar todo el Packing List actual?')) {
+                itemsList = [];
+                lastAction = null;
+                btnUndo.disabled = true;
+                btnUndo.classList.add('opacity-50', 'cursor-not-allowed');
+                form.reset();
+                renderTable();
+                calculateTotals();
+            }
+        });
+
+        btnPdf.addEventListener('click', () => {
+            if (itemsList.length === 0) {
+                alert('No hay datos para exportar al PDF.');
+                return;
+            }
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('p', 'mm', 'a4');
+            const primaryColor = [30, 27, 75];
+            
+            doc.setFillColor(...primaryColor);
+            doc.rect(0, 0, 210, 40, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFont("Helvetica", "bold");
+            doc.setFontSize(26);
+            doc.text("RICHATEX", 15, 20);
+            
+            doc.setFont("Helvetica", "normal");
+            doc.setFontSize(10);
+            doc.setTextColor(200, 200, 255);
+            doc.text("SISTEMA DE CONTROL DE PACKING LIST", 15, 28);
+
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(10);
+            const dateStr = new Date().toLocaleDateString('es-ES');
+            doc.text(`Fecha Emisión: ${dateStr}`, 145, 18);
+            doc.text(`Total Bultos/Rollos: ${itemsList.length}`, 145, 25);
+
+            doc.setTextColor(...primaryColor);
+            doc.setFontSize(16);
+            doc.setFont("Helvetica", "bold");
+            doc.text("DETALLE DE CARGA / EMBARQUE", 15, 52);
+
+            const tableRows = [];
+            let sumKg = 0;
+            let sumM = 0;
+
+            itemsList.forEach((item, index) => {
+                sumKg += item.kg;
+                sumM += item.m;
+                tableRows.push([
+                    index + 1,
+                    item.client,
+                    item.item,
+                    item.kg > 0 ? `${item.kg.toFixed(2)} Kg` : '-',
+                    item.m > 0 ? `${item.m.toFixed(2)} m` : '-'
+                ]);
+            });
+
+            tableRows.push([
+                { content: 'TOTALES', colSpan: 3, styles: { fillColor: [241, 245, 249], fontStyle: 'bold', halign: 'right' } },
+                { content: `${sumKg.toFixed(2)} Kg`, styles: { fillColor: [241, 245, 249], fontStyle: 'bold' } },
+                { content: `${sumM.toFixed(2)} m`, styles: { fillColor: [241, 245, 249], fontStyle: 'bold' } }
+            ]);
+
+            doc.autoTable({
+                startY: 58,
+                head: [['Nº', 'Cliente', 'Artículo / Producto', 'Peso (Kilos)', 'Metraje (Metros)']],
+                body: tableRows,
+                theme: 'striped',
+                headStyles: { fillColor: primaryColor, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 10, halign: 'center' },
+                bodyStyles: { fontSize: 9, textColor: [51, 65, 85] },
+                columnStyles: { 0: { halign: 'center', width: 12 }, 1: { halign: 'left' }, 2: { halign: 'left' }, 3: { halign: 'right' }, 4: { halign: 'right' } },
+                styles: { font: "Helvetica", cellPadding: 3 },
+                margin: { left: 15, right: 15 }
+            });
+
+            const finalY = doc.lastAutoTable.finalY + 30;
+            if (finalY < 260) {
+                doc.setDrawColor(200, 200, 200);
+                doc.line(30, finalY, 80, finalY);
+                doc.line(130, finalY, 180, finalY);
+                doc.setFontSize(9);
+                doc.setTextColor(100, 100, 100);
+                doc.text("Despachado por (Firma)", 40, finalY + 5);
+                doc.text("Recibido por (Firma)", 143, finalY + 5);
+            }
+
+            doc.save(`PackingList_RICHATEX_${dateStr.replace(/\//g, '-')}.pdf`);
+        });
+    </script>
+</body>
+</html>
